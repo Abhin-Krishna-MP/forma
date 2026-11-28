@@ -9,7 +9,7 @@ import { Home } from './components/Home';
 import { ToolCatalog, Palette } from './components/ToolCatalog';
 import { Workspace } from './components/Workspace';
 import { HistoryPage, PreferencesPage, WorkflowsPage } from './components/OtherPages';
-import { Brand, Modal } from './components/common';
+import { Brand, commandShortcut, Modal } from './components/common';
 import { db, usePreferences, type HistoryEntry, type Workflow } from './preferences';
 import { byId, type Operation } from './registry';
 import { useWorkspace, type Completion } from './use-workspace';
@@ -28,11 +28,20 @@ const links = [
   { to: '/settings', label: 'Settings', Icon: Settings },
 ];
 
+function colorTheme(theme: ReturnType<typeof usePreferences.getState>['theme']): 'dark' | 'light' {
+  return theme === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme;
+}
+
+function applyColorTheme(theme: 'dark' | 'light') {
+  document.documentElement.dataset.theme = theme;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#101422' : '#f6f7fb');
+}
+
 function App() {
   const navigate = useNavigate();
   const location = useLocation();
   const prefs = usePreferences();
-  const [resolvedTheme, setResolvedTheme] = useState<'dark' | 'light'>('dark');
+  const [resolvedTheme, setResolvedTheme] = useState<'dark' | 'light'>(() => colorTheme(prefs.theme));
   const [entries, setEntries] = useState<HistoryEntry[]>([]);
   const results = useRef(new Map<string, Output[]>());
   const [palette, setPalette] = useState(false);
@@ -64,6 +73,7 @@ function App() {
   }
   const model = useWorkspace(complete);
   const home = location.pathname === '/';
+  const currentPage = links.find(link => link.to === location.pathname)?.label ?? (location.pathname === '/text-editor' ? 'Text editor' : 'Page unavailable');
   const acceptsFiles = home || location.pathname === '/convert';
 
   useEffect(() => {
@@ -77,8 +87,8 @@ function App() {
   useEffect(() => {
     const media = matchMedia('(prefers-color-scheme: dark)');
     function applyTheme() {
-      const theme = prefs.theme === 'system' ? (media.matches ? 'dark' : 'light') : prefs.theme;
-      document.documentElement.dataset.theme = theme;
+      const theme = colorTheme(prefs.theme);
+      applyColorTheme(theme);
       setResolvedTheme(theme);
     }
     applyTheme();
@@ -111,9 +121,10 @@ function App() {
   }, []);
 
   async function add(files: Iterable<File>) {
-    if (model.running || model.adding) return;
+    const received = Array.from(files);
+    if (model.running || model.adding || !received.length) return;
     if (home) model.choose();
-    await model.addFiles(files, home ? null : model.operation ?? byId.get(model.workflow?.steps[0]?.operation ?? ''));
+    await model.addFiles(received, home ? null : model.operation ?? byId.get(model.workflow?.steps[0]?.operation ?? ''));
     navigate('/convert');
   }
 
@@ -147,13 +158,16 @@ function App() {
       <Link to="/" className="brand" aria-label="Forma home" onClick={() => setMenu(false)}><Brand /></Link>
       <button className="icon-button mobile-menu" aria-expanded={menu} aria-label={menu ? 'Close navigation' : 'Open navigation'} onClick={() => setMenu(!menu)}>{menu ? <X size={23} /> : <Menu size={23} />}</button>
       <nav aria-label="Main navigation">{links.map(({ to, label, Icon }) => <NavLink key={to} to={to} end={to === '/'} onClick={() => setMenu(false)}><Icon size={21} strokeWidth={1.7} /><span>{label}</span>{to === '/convert' && model.items.length > 0 && <small>{model.items.length}</small>}</NavLink>)}</nav>
-      <button className="sidebar-help" onClick={() => { setInformation('help'); setMenu(false); }}><CircleHelp size={18} /> Help</button>
+      <div className="sidebar-bottom"><button className="sidebar-help" onClick={() => { setInformation('help'); setMenu(false); }}><CircleHelp size={18} /> Help and shortcuts</button></div>
     </aside>
     <div className="app-content">
-      <div className="utility glass" aria-label="Workspace controls">
-        <button className="icon-button" aria-label={resolvedTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} onClick={() => prefs.setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}>{resolvedTheme === 'dark' ? <Sun size={24} strokeWidth={1.55} /> : <Moon size={22} strokeWidth={1.65} />}</button>
-        <button className="icon-button" aria-label="Find a tool" onClick={() => setPalette(true)}><Search size={21} strokeWidth={1.65} /></button>
-      </div>
+      <header className="app-header">
+        <div className="app-location"><span>Workspace</span><span aria-hidden="true">/</span><strong>{currentPage}</strong></div>
+        <div className="utility" aria-label="Workspace controls">
+          <button className="command-trigger" aria-label="Find a tool" onClick={() => setPalette(true)}><Search size={17} /><span>Find a tool…</span><kbd>{commandShortcut()}</kbd></button>
+          <button className="icon-button theme-trigger" aria-label={resolvedTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} onClick={() => prefs.setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}>{resolvedTheme === 'dark' ? <Sun size={20} strokeWidth={1.7} /> : <Moon size={19} strokeWidth={1.7} />}</button>
+        </div>
+      </header>
       <main id="main-content" tabIndex={-1} className={dragging ? 'dragging' : ''} onDragEnter={event => {
         if (!acceptsFiles || !event.dataTransfer.types.includes('Files')) return;
         event.preventDefault(); dropCounter.current++; setDragging(true);
@@ -167,7 +181,7 @@ function App() {
         <input type="file" hidden multiple ref={input} aria-label="Add files" onChange={event => { const files = Array.from(event.target.files ?? []); event.target.value = ''; if (files.length) void add(files); }} />
         {!online && <div className="connection" role="status">Offline · Cached conversion tools are available.</div>}
         <Routes>
-          <Route path="/" element={<Home browse={browse} onSearch={() => setPalette(true)} choose={tool => choose(tool)} entries={entries} adding={model.adding} dragging={dragging} />} />
+          <Route path="/" element={<Home browse={browse} choose={tool => choose(tool)} entries={entries} results={results.current} adding={model.adding} dragging={dragging} />} />
           <Route path="/convert" element={<Workspace model={model} browse={browse} />} />
           <Route path="/text-editor" element={<Suspense fallback={<section className="page">Loading editor…</section>}><TextEditor /></Suspense>} />
           <Route path="/tools" element={<ToolCatalog choose={tool => choose(tool)} />} />
@@ -184,10 +198,11 @@ function App() {
     </div>
     {palette && <Palette close={() => setPalette(false)} choose={tool => choose(tool)} />}
     {information && <Modal title={information === 'privacy' ? 'Privacy' : 'Using Forma'} close={() => setInformation(undefined)}>
-      {information === 'privacy' ? <><p>Forma uses on-device processing by default. Local tools keep file contents in browser memory. Optional audio tools send files to the configured server only after you confirm. The worker deletes its input after processing. Results are requested for deletion after download and expire on the server after one hour.</p><p>History stores filenames and conversion details in this browser. You can turn it off in Settings or clear entries in History. Closing or reloading Forma releases session files and results.</p></> : <><p>Drop or browse for files, then choose an output per file. You can also choose a tool first and add compatible files.</p><p>Press <kbd>Ctrl K</kbd> or <kbd>⌘ K</kbd> to find a tool. For PDFs, specify pages as a comma-separated list or range, such as <code>2, 1, 4-6</code>.</p></>}
+      {information === 'privacy' ? <><p>Forma uses on-device processing by default. Local tools keep file contents in browser memory. Optional server tools send files to the configured server only after you confirm. The worker deletes its input after processing. Results are requested for deletion after download and expire on the server after one hour.</p><p>History stores filenames and conversion details in this browser. You can turn it off in Settings or clear entries in History. Closing or reloading Forma releases session files and results.</p></> : <><p>Drop or browse for files, then choose an output per file. You can also choose a tool first and add compatible files.</p><p>Press <kbd>Ctrl K</kbd> or <kbd>⌘ K</kbd> to find a tool. For PDFs, specify pages as a comma-separated list or range, such as <code>2, 1, 4-6</code>.</p></>}
       <div className="dialog-actions"><button className="primary" onClick={() => setInformation(undefined)}>Done</button></div>
     </Modal>}
   </div>;
 }
 
+applyColorTheme(colorTheme(usePreferences.getState().theme));
 createRoot(document.getElementById('root')!).render(<HashRouter><App /></HashRouter>);

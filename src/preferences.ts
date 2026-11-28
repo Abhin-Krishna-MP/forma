@@ -38,7 +38,7 @@ type Preferences = {
 };
 
 export const usePreferences = create<Preferences>()(persist(set => ({
-  theme: 'dark',
+  theme: 'light',
   historyEnabled: true,
   favorites: [],
   workflows: [],

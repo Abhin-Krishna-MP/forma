@@ -16,8 +16,9 @@ test('converts CSV, downloads actual JSON, and remembers completed metadata', as
   expect(result.suggestedFilename()).toBe('sample.json');
   expect(JSON.parse(await readFile((await result.path())!, 'utf8'))).toEqual([{ name: 'Ada', score: '42' }]);
 
-  await page.getByRole('link', { name: 'History' }).click();
-  await expect(page.getByText('sample.csv', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'History', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'History', exact: true })).toBeVisible();
+  await expect(page.getByRole('list').filter({ hasText: 'sample.csv' }).getByText('sample.csv', { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByText('Result expired')).toBeVisible();
 });
@@ -49,6 +50,9 @@ test('mobile navigation, command palette, and theme controls work', async ({ pag
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Drop your files here or click to browse' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+  await page.getByRole('button', { name: 'Switch to dark theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
   await page.getByRole('button', { name: 'Switch to light theme' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.keyboard.press('Control+k');

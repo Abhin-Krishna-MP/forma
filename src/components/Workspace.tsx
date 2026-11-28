@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
-import { ArrowDown, ArrowLeftRight, ArrowRight, ArrowUp, Check, CloudUpload, Download, Eye, FilePlus2, LockKeyhole, Plus, RotateCcw, X } from 'lucide-react';
+import { ArrowDown, ArrowLeftRight, ArrowRight, ArrowUp, Check, CloudUpload, Download, Eye, FilePlus2, LockKeyhole, Plus, RotateCcw, Search, SlidersHorizontal, X } from 'lucide-react';
 import { accepts, basename, byId, formatBytes, formatNames, imageFormats, operations, type Format, type Operation, type Settings } from '../registry';
 import { convert, download, type Input, type Output } from '../processing';
 import { availableOperations, type Item, type WorkspaceModel } from '../use-workspace';
 import { usePreferences } from '../preferences';
+import { FilePreviewCard } from './FilePreviewCard';
 import { ImageCrop } from './ImageCrop';
 import { ArchiveExplorer } from './ArchiveExplorer';
 import { audioFormats, CompareImages, MediaPreview, videoFormats } from './MediaPreview';
+import { OutputPicker } from './OutputPicker';
 import { PdfOrganizer } from './PdfOrganizer';
-import { FileGlyph, Modal } from './common';
+import { categoryIcon, categoryTone, FileGlyph, Modal } from './common';
 
 function canPreview(format: Format) {
   return imageFormats.includes(format) || audioFormats.includes(format) || videoFormats.includes(format) || ['pdf', 'wav', 'mp3', 'txt', 'md', 'csv', 'tsv', 'json', 'xlsx','xml','yaml','html'].includes(format);
@@ -51,12 +53,21 @@ export function SettingsFields({ tool, settings, quality, update, worksheet = tr
 
 function Preview({ input, close }: { input: Input & {editable?:boolean}; close: () => void }) {
   const [page, setPage] = useState(1);
+  const [pageLimit, setPageLimit] = useState<number>();
   const [result, setResult] = useState<{ page: number; url?: string; text?: string; error?: string; rows?: string[][] }>();
   const [sheet,setSheet] = useState('');
   const [worksheet,setWorksheet] = useState('');
   const [zoom, setZoom] = useState(1);
   const [edited,setEdited] = useState<string>();
   const format = input.format;
+  useEffect(() => {
+    if (format !== 'pdf') return;
+    const controller = new AbortController();
+    void import('../pdf-render').then(module => module.pdfPageCount(input, controller.signal)).then(count => {
+      if (!controller.signal.aborted) setPageLimit(count);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [format, input]);
   useEffect(() => {
     let url: string | undefined;
     let disposed = false;
@@ -66,6 +77,9 @@ function Preview({ input, close }: { input: Input & {editable?:boolean}; close: 
         let source: Blob = input.file;
         if (format === 'pdf') {
           const [output] = await convert({ operation: 'pdf-png', inputs: [input], settings: { pages: String(page), zoom: 1.25 } }, abort.signal, () => {});
+          source = output.blob;
+        } else if (format === 'heic' || format === 'tiff') {
+          const [output] = await convert({ operation: 'image-png', inputs: [input], settings: { width: 1000 } }, abort.signal, () => {});
           source = output.blob;
         }
         if (disposed) return;
@@ -110,7 +124,7 @@ function Preview({ input, close }: { input: Input & {editable?:boolean}; close: 
     </div>
     {input.editable && current?.text !== undefined && <div className="dialog-actions"><button className="secondary" onClick={()=>void navigator.clipboard.writeText(edited ?? current.text ?? '').catch(()=>{})}>Copy recognized text</button><button className="primary" onClick={()=>download({name:input.file.name,blob:new Blob([edited ?? current.text ?? ''],{type:'text/plain'})})}>Download text</button></div>}
     {(format === 'pdf' || current?.url && imageFormats.includes(format)) && <div className="preview-controls">
-      {format === 'pdf' && <><button className="secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button><span>Page {page}</span><button className="secondary" disabled={!current?.url} onClick={() => setPage(page + 1)}>Next</button></>}
+      {format === 'pdf' && <><button className="secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button><span>Page {page}{pageLimit ? ` of ${pageLimit}` : ''}</span><button className="secondary" disabled={!current?.url || (pageLimit !== undefined && page >= pageLimit)} onClick={() => setPage(page + 1)}>Next</button></>}
       <label>Zoom <select value={zoom} onChange={event => setZoom(Number(event.target.value))}><option value={0.75}>75%</option><option value={1}>100%</option><option value={1.5}>150%</option><option value={2}>200%</option></select></label>
     </div>}
   </Modal>;
@@ -120,6 +134,7 @@ export function Workspace({ model, browse }: { model: WorkspaceModel; browse: ()
   const { items, operation, workflow, running, adding, notice } = model;
   const quality = usePreferences(state => state.quality);
   const [selection, setSelection] = useState('');
+  const [outputPicker, setOutputPicker] = useState<Item>();
   const [apply, setApply] = useState('');
   const [preview, setPreview] = useState<Input & {editable?:boolean}>();
   const [organizer,setOrganizer] = useState<Item>();
@@ -133,6 +148,9 @@ export function Workspace({ model, browse }: { model: WorkspaceModel; browse: ()
   const selected = items.find(item => item.id === selection) ?? items[0];
   const group = operation?.batch ? operation : workflow ? [byId.get(workflow.steps[0]?.operation)].find(tool=>tool?.batch) : undefined;
   const inspectorTool = group ?? byId.get(selected?.operation);
+  const InspectorIcon = inspectorTool ? categoryIcon[inspectorTool.category] : SlidersHorizontal;
+  const totalSize = items.reduce((sum, item) => sum + item.file.size, 0);
+  const stepIndex = !items.length ? 0 : running || items.some(item => item.status === 'done') ? 2 : 1;
   const outputs = items.flatMap(item => item.outputs ?? []);
   const active = running || adding || zipping;
   const waiting = items.filter(item => item.status !== 'done').length;
@@ -173,13 +191,15 @@ export function Workspace({ model, browse }: { model: WorkspaceModel; browse: ()
     <div className="page-intro workspace-intro"><div><h1>{workflow?.name ?? operation?.title ?? 'Convert files'}</h1><p>{operation?.description ?? (workflow ? 'Apply your saved steps to each compatible file.' : 'Choose an output for each file, then start converting.')}</p></div>
       {(operation || workflow) && <button className="secondary" disabled={active} onClick={() => { model.choose(); if (group || workflow) items.forEach(item => selectOperation(item.id, availableOperations(item.format).find(tool => tool.accepts !== 'any')?.id ?? '')); }}>Universal convert</button>}
     </div>
+    <ol className="workspace-steps" aria-label="Conversion stages">
+      {['Add files', 'Choose output', 'Get results'].map((step,index) => <li key={step} aria-current={index === stepIndex ? 'step' : undefined} className={index < stepIndex ? 'step-completed' : ''}><span aria-hidden="true">{index < stepIndex ? <Check size={13} /> : index + 1}</span>{step}</li>)}
+    </ol>
     {notice && <div className="notice" role="status">{notice}<button className="icon-button" onClick={() => model.setNotice('')} aria-label="Dismiss notice"><X size={16} /></button></div>}
     {!items.length ? <button className="workspace-drop" disabled={adding} onClick={browse}>
-      <CloudUpload size={43} strokeWidth={1.4} /><strong>{adding ? 'Checking files…' : 'Drop your files here'}</strong><span>or click to browse</span>
-      {inspectorTool && <small>{inspectorTool.accepts === 'any' ? 'Any file format' : inspectorTool.accepts.map(item => item.toUpperCase()).join(' · ')}</small>}
+      <span className="workspace-drop-icon"><CloudUpload size={30} strokeWidth={1.65} /></span><strong>{adding ? 'Checking files…' : 'Drop your files here'}</strong><span>{inspectorTool && inspectorTool.accepts !== 'any' ? inspectorTool.accepts.map(item => item.toUpperCase()).join(' · ') : 'Add one or more files to get started'}</span><span className="primary">Browse files <ArrowRight size={16} /></span>
     </button> : <div className="work-grid">
       <div className="file-panel surface">
-        <div className="panel-heading"><h2>Files <span>{items.length}</span></h2><button className="secondary" disabled={active} onClick={browse}><Plus size={16} /> Add files</button></div>
+        <div className="panel-heading"><div><h2>Files <span className="count-badge">{items.length}</span></h2><small>{formatBytes(totalSize)} total</small></div><button className="secondary" disabled={active} onClick={browse}><Plus size={16} /> Add files</button></div>
         {items.length > 1 && !group && !workflow && <div className="apply-row">
           <label>Apply to compatible files<select value={apply} disabled={active} onChange={event => setApply(event.target.value)}><option value="">Choose an operation</option>{operations.filter(tool => !tool.batch && items.some(item => availableOperations(item.format).includes(tool))).map(tool => <option key={tool.id} value={tool.id}>{tool.title}</option>)}</select></label>
           <button className="secondary" disabled={!apply || active} onClick={() => {
@@ -193,6 +213,9 @@ export function Workspace({ model, browse }: { model: WorkspaceModel; browse: ()
         <ul className="file-list">
           {items.map((item, index) => {
             const target = group ?? byId.get(workflow?.steps[0]?.operation ?? item.operation);
+            const resultTool = workflow ? byId.get(workflow.steps.at(-1)?.operation ?? '') : target;
+            const uploaded = workflow ? workflow.steps.some(step => byId.get(step.operation)?.execution === 'server') : target?.execution === 'server';
+            const sourceSize = group ? totalSize : item.file.size;
             const incompatible = Boolean(target && !accepts(target, item.format)) || Boolean((operation || workflow) && !target);
             return <li key={item.id} className={selected?.id === item.id ? 'is-selected' : ''}>
               <div className="file-row">
@@ -204,26 +227,32 @@ export function Workspace({ model, browse }: { model: WorkspaceModel; browse: ()
                   <button className="icon-button" aria-label={`Remove ${item.file.name}`} disabled={active} onClick={() => model.remove(item.id)}><X size={17} /></button>
                 </div>
               </div>
-              {!group && !workflow && <label className="format-label"><ArrowRight size={15} /><span className="sr-only">Output for {item.file.name}</span><select disabled={active} value={item.operation} onChange={event => selectOperation(item.id, event.target.value)}><option value="">Choose output format</option>{availableOperations(item.format).map(tool => <option key={tool.id} value={tool.id}>{formatNames[tool.output]} · {tool.title}</option>)}</select></label>}
+              {!group && !workflow && <div className="output-select"><label className="format-label"><ArrowRight size={15} /><span className="sr-only">Output for {item.file.name}</span><select disabled={active} value={item.operation} onChange={event => selectOperation(item.id, event.target.value)}><option value="">Choose output format</option>{availableOperations(item.format).map(tool => <option key={tool.id} value={tool.id}>{formatNames[tool.output]} · {tool.title}</option>)}</select></label>
+                <button className="icon-button output-search" aria-label={`Search output tools for ${item.file.name}`} title="Search compatible tools" disabled={active} onClick={() => setOutputPicker(item)}><Search size={16} /></button>
+              </div>}
               {(item.status !== 'ready' || incompatible) && <div className={`file-state state-${incompatible ? 'failed' : item.status}`} role="status">
                 {item.status === 'processing' && <span className="spinner" />}
                 {item.status === 'done' && <Check size={15} />}
                 {incompatible ? 'This file is incompatible with the selected operation.' : item.message ?? (item.status === 'done' ? 'Completed' : item.status)}
                 {(item.status === 'failed' || item.status === 'cancelled') && !group && !incompatible && target && <button className="text-button" disabled={active} onClick={() => start(item.id)}><RotateCcw size={13} /> Retry</button>}
               </div>}
-              {item.outputs?.map(output => <div className="result-row" key={output.name}>
-                <span><strong>{output.name}</strong><small>{formatBytes(output.blob.size)} from {formatBytes(group ? items.reduce((sum,entry)=>sum+entry.file.size,0) : item.file.size)} · {target?.execution === 'server' ? 'Server processed' : 'On your device'}</small></span>
-                {!group && target && imageFormats.includes(item.format) && imageFormats.includes(target.output) && <button className="icon-button" aria-label={`Compare ${output.name} with original`} onClick={()=>setComparison({input:item,output})}><ArrowLeftRight size={16}/></button>}
-                {target && canPreview(target.output) && !workflow && <button className="icon-button" aria-label={`Preview ${output.name}`} onClick={() => setPreview({ file: new File([output.blob], output.name, { type: output.blob.type }), format: target.output, editable:target.category==='OCR & scanning' && target.output==='txt' })}><Eye size={16} /></button>}
-                <button className="icon-button" aria-label={`Continue with ${output.name}`} disabled={active} onClick={() => continueWith(output)}><ArrowLeftRight size={16} /></button>
-                <button className="icon-button" aria-label={`Download ${output.name}`} onClick={() => download(output)}><Download size={17} /></button>
-              </div>)}
+              {item.outputs?.map(output => {
+                const saving = Math.round((1 - output.blob.size / sourceSize) * 100);
+                return <div className="result-row" key={output.name}>
+                  <span className="result-mark" aria-hidden="true"><Check size={16} /></span>
+                  <span className="result-details"><strong>{output.name}</strong><small>{formatBytes(output.blob.size)} from {formatBytes(sourceSize)} · {uploaded ? 'Server processed' : 'On your device'}</small>{saving > 0 && <span className="result-savings">{saving}% smaller</span>}</span>
+                  {!group && resultTool && imageFormats.includes(item.format) && imageFormats.includes(resultTool.output) && <button className="icon-button" aria-label={`Compare ${output.name} with original`} title="Compare with original" onClick={() => setComparison({ input: item, output })}><ArrowLeftRight size={16} /></button>}
+                  {resultTool && canPreview(resultTool.output) && <button className="icon-button" aria-label={`Preview ${output.name}`} title="Preview result" onClick={() => setPreview({ file: new File([output.blob], output.name, { type: output.blob.type }), format: resultTool.output, editable: resultTool.category === 'OCR & scanning' && resultTool.output === 'txt' })}><Eye size={16} /></button>}
+                  <button className="icon-button" aria-label={`Continue with ${output.name}`} title="Use result as input" disabled={active} onClick={() => continueWith(output)}><ArrowLeftRight size={16} /></button>
+                  <button className="icon-button result-download" aria-label={`Download ${output.name}`} title="Download result" onClick={() => download(output)}><Download size={17} /></button>
+                </div>;
+              })}
             </li>;
           })}
         </ul>
       </div>
-      <aside className="inspector surface">
-        <h2>{workflow ? 'Steps' : 'Output settings'}</h2>
+      <aside className="inspector surface workspace-inspector">
+        <div className="inspector-heading" data-tone={inspectorTool ? categoryTone[inspectorTool.category] : 'blue'}><span className="tool-icon"><InspectorIcon size={19} /></span><div><h2>{workflow ? 'Steps' : 'Output settings'}</h2>{inspectorTool && !workflow && <small>{inspectorTool.title}</small>}</div></div>
         {workflow ? <ol>{workflow.steps.map((step, index) => <li key={index}>{byId.get(step.operation)?.title}</li>)}</ol> :
           inspectorTool && selected ? <fieldset disabled={active}>
             <label>Output filename<input value={group ? model.groupName : selected.name} placeholder={group && items.length > 1 ? group.id : basename(selected.file.name)} onChange={event => group ? model.setGroupName(event.target.value) : model.update(selected.id, { name: event.target.value })} /></label>
@@ -233,6 +262,7 @@ export function Workspace({ model, browse }: { model: WorkspaceModel; browse: ()
             {!!inspectorTool.settings?.length && <details><summary>Advanced settings</summary><SettingsFields tool={inspectorTool} settings={group ? model.groupSettings : selected.settings} quality={quality} worksheet={selected.format === 'xlsx'} update={settings => group ? model.setGroupSettings(settings) : model.update(selected.id, { settings })} /></details>}
             {inspectorTool.warning && <p className="inspector-note">{inspectorTool.warning}</p>}
           </fieldset> : <p className="inspector-note">Choose an output format to see its settings.</p>}
+        {selected && canPreview(selected.format) && !running && <FilePreviewCard key={selected.id} input={selected} open={() => setPreview(selected)} />}
         <div className="inspector-local"><LockKeyhole size={15} /> {inspectorTool?.execution === 'server' ? 'Server upload required' : 'On-device processing'}</div>
       </aside>
     </div>}
@@ -246,6 +276,7 @@ export function Workspace({ model, browse }: { model: WorkspaceModel; browse: ()
       <p>{consent.workflow ? 'This workflow sends input or intermediate files to the configured processing server. The workflow input is ' + consent.filenames.join(', ') + '.' : 'Forma will send ' + consent.filenames.join(', ') + ' to this deployment’s processing server.'} The worker deletes input after processing. Forma requests deletion of the server result after downloading it. Results expire within one hour.</p>
       <div className="dialog-actions"><button className="secondary" onClick={() => setConsent(undefined)}>Cancel</button><button className="primary" onClick={() => { void model.run(quality, consent.id, true); setConsent(undefined); }}>Upload and convert</button></div>
     </Modal>}
+    {outputPicker && <OutputPicker filename={outputPicker.file.name} options={availableOperations(outputPicker.format)} value={outputPicker.operation} close={() => setOutputPicker(undefined)} choose={tool => { selectOperation(outputPicker.id, tool.id); setSelection(outputPicker.id); setOutputPicker(undefined); }} />}
     {organizer && <PdfOrganizer input={organizer} previous={organizer.operation === 'organize-pdf' ? organizer.settings : {}} close={()=>setOrganizer(undefined)} apply={settings=>{model.update(organizer.id,{operation:'organize-pdf',settings,status:'ready',outputs:undefined});setOrganizer(undefined);}} />}
     {archive && <ArchiveExplorer input={archive} close={()=>setArchive(undefined)} select={selection=>{model.choose();model.update(archive.id,{operation:archive.format==='tar'?'archive-untar':'archive-unzip',settings:{selection},status:'ready',outputs:undefined});setArchive(undefined);}} />}
     {trimming && <MediaPreview input={trimming} settings={trimming.settings} close={()=>setTrimming(undefined)} apply={settings=>{model.update(trimming.id,{settings,status:'ready',outputs:undefined});setTrimming(undefined);}} />}

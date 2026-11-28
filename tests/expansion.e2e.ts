@@ -79,6 +79,7 @@ test('extracts ZIP files and recognizes an English image locally',async ({page})
   expect(externalPosts).toEqual([]);
   await page.goto('/?tool=contact');
   await page.getByRole('link',{name:'Tools',exact:true}).click();
+  await page.getByRole('searchbox', { name: 'Search tools' }).fill('Create contact sheet');
   await page.getByRole('button',{name:/^Create contact sheet/}).click();
   await page.getByLabel('Add files',{exact:true}).setInputFiles([{name:'one.png',mimeType:'image/png',buffer:image},{name:'two.png',mimeType:'image/png',buffer:image}]);
   await page.getByRole('button',{name:'Convert 2 files'}).click();
@@ -161,6 +162,10 @@ test('decodes a real HEIC fixture to a valid PNG',async ({page})=>{
   const path=process.env.FORMA_TEST_HEIC;
   test.skip(!path,'Supply a real HEIC fixture with FORMA_TEST_HEIC.');
   await choose(page,'fixture.heic',await readFile(path!),'image-png');
+  await page.getByRole('button', { name: 'Open full preview of fixture.heic' }).click();
+  await expect(page.getByRole('img', { name: 'Image preview' })).toBeVisible({ timeout: 15_000 });
+  await expect.poll(() => page.getByRole('img', { name: 'Image preview' }).evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Close dialog' }).click();
   const output=await result(page);
   expect(output.subarray(0,8).toString('hex')).toBe('89504e470d0a1a0a');
   expect(output.readUInt32BE(16)).toBeGreaterThan(0);

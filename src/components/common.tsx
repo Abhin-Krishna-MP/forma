@@ -6,13 +6,22 @@ export const categoryIcon = {
   PDF: FileText, Images: Image, Spreadsheets: Sheet, 'Text & data': Braces, Archives: Archive, Utilities: ScanLine, Audio: Music2, Documents: FileText, Presentations: Layers3, 'OCR & scanning': ScanLine, Video: Image,
 } satisfies Record<Category, typeof Grid2X2>;
 
+export const categoryTone: Record<Category, string> = {
+  PDF: 'rose', Images: 'iris', Documents: 'blue', Spreadsheets: 'mint', 'Text & data': 'amber',
+  Presentations: 'amber', 'OCR & scanning': 'blue', Audio: 'iris', Video: 'rose', Archives: 'blue', Utilities: 'mint',
+};
+
+export function commandShortcut() {
+  return /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
+}
+
 export function FileGlyph({ format }: { format: Format }) {
   const Icon = format === 'pdf' ? FileText : format === 'xlsx' || format === 'csv' || format === 'tsv' ? Sheet : ['png', 'jpg', 'webp', 'gif', 'bmp', 'avif'].includes(format) ? Image : format === 'zip' ? Archive : format === 'json' ? Braces : File;
   return <span className={`file-glyph file-${format}`}><Icon size={19} /></span>;
 }
 
 export function Brand() {
-  return <><Layers3 className="brand-icon" size={40} strokeWidth={1.3} /><span>Forma<span className="brand-dot">.</span></span></>;
+  return <><span className="brand-icon"><Layers3 size={20} strokeWidth={1.85} /></span><span>Forma<span className="brand-dot">.</span></span></>;
 }
 
 export function Modal({ title, close, children, className = '' }: { title: string; close: () => void; children: ReactNode; className?: string }) {
