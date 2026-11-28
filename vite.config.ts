@@ -48,8 +48,8 @@ export default defineConfig(({ mode }) => {
           name: 'Forma — File Transformation Workspace',
           short_name: 'Forma',
           description: 'Convert and organize files on your device.',
-          theme_color: '#11172b',
-          background_color: '#11172b',
+          theme_color: '#171a1b',
+          background_color: '#171a1b',
           display: 'standalone',
           icons: [
             { src: '/forma-192.png', sizes: '192x192', type: 'image/png' },

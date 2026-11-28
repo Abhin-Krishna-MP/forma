@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, Check, Search } from 'lucide-react';
 import { formatNames, searchTools, type Operation } from '../registry';
-import { categoryIcon, categoryTone, Modal } from './common';
+import { Modal, toolIcon } from './common';
 
 export function OutputPicker({ filename, options, value, close, choose }: {
   filename: string;
@@ -39,9 +39,9 @@ export function OutputPicker({ filename, options, value, close, choose }: {
     /></label>
     <div className="palette-list" id="output-options" role="listbox" aria-label="Compatible output tools">
       {results.map((tool, row) => {
-        const Icon = categoryIcon[tool.category];
-        return <button key={tool.id} id={`output-${tool.id}`} role="option" aria-selected={index === row} className={index === row ? 'selected' : ''} data-tone={categoryTone[tool.category]} onMouseEnter={() => setIndex(row)} onClick={() => choose(tool)}>
-          <span className="tool-icon"><Icon size={17} /></span>
+        const Icon = toolIcon(tool);
+        return <button key={tool.id} id={`output-${tool.id}`} role="option" aria-selected={index === row} className={index === row ? 'selected' : ''} onMouseEnter={() => setIndex(row)} onClick={() => choose(tool)}>
+          <span className="tool-icon"><Icon size={17} strokeWidth={1.7} /></span>
           <span className="picker-label"><strong>{tool.title}</strong><small>{formatNames[tool.output]}{tool.execution === 'server' ? ' · Upload required' : ''}</small></span>
           {tool.id === value ? <Check size={17} /> : <ArrowRight size={14} />}
         </button>;

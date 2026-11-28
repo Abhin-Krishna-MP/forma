@@ -38,10 +38,10 @@ export function PreferencesPage() {
 const chainTools = operations.filter(tool => !tool.settings?.includes('password'));
 const newFlow = (): Workflow => ({ id: crypto.randomUUID(), name: '', steps: [{ operation: 'image-webp', settings: {} }] });
 
-const templates: { name: string; description: string; icon: typeof FileText; tone: string; steps: Workflow['steps'] }[] = [
-  { name: 'Web-ready images', description: 'Resize to 1,600 px wide and export to WebP.', icon: Image, tone: 'iris', steps: [{ operation: 'image-resize', settings: { width: 1600 } }, { operation: 'image-webp', settings: { quality: 80 } }] },
-  { name: 'Package PDF pages', description: 'Split a PDF and bundle the pages in a ZIP.', icon: FileText, tone: 'rose', steps: [{ operation: 'split-pdf', settings: {} }, { operation: 'create-zip', settings: {} }] },
-  { name: 'Clean spreadsheet rows', description: 'Remove duplicate rows and export CSV.', icon: Sheet, tone: 'mint', steps: [{ operation: 'table-dedupe', settings: {} }, { operation: 'table-csv', settings: {} }] },
+const templates: { name: string; description: string; icon: typeof FileText; steps: Workflow['steps'] }[] = [
+  { name: 'Web-ready images', description: 'Resize to 1,600 px wide and export to WebP.', icon: Image, steps: [{ operation: 'image-resize', settings: { width: 1600 } }, { operation: 'image-webp', settings: { quality: 80 } }] },
+  { name: 'Package PDF pages', description: 'Split a PDF and bundle the pages in a ZIP.', icon: FileText, steps: [{ operation: 'split-pdf', settings: {} }, { operation: 'create-zip', settings: {} }] },
+  { name: 'Clean spreadsheet rows', description: 'Remove duplicate rows and export CSV.', icon: Sheet, steps: [{ operation: 'table-dedupe', settings: {} }, { operation: 'table-csv', settings: {} }] },
 ];
 
 export function WorkflowsPage({ run }: { run: (flow: Workflow) => void }) {
@@ -76,9 +76,9 @@ export function WorkflowsPage({ run }: { run: (flow: Workflow) => void }) {
     {!workflows.length && <div className="empty-state surface"><WorkflowIcon size={26} /><strong>No saved workflows</strong><p>Create a workflow to combine compatible steps.</p></div>}
     <section className="workflow-templates" aria-labelledby="template-title">
       <div className="section-heading"><h2 id="template-title">Workflow templates</h2></div>
-      <div className="template-grid">{templates.map(({ name, description, icon: Icon, tone, steps }) => {
+      <div className="template-grid">{templates.map(({ name, description, icon: Icon, steps }) => {
         const flow = { id: '', name, steps };
-        return <button className="template-card surface" key={name} data-tone={tone} disabled={!valid(flow)} onClick={() => { setDraft({ ...flow, id: crypto.randomUUID() }); setError(''); }}>
+        return <button className="template-card surface" key={name} disabled={!valid(flow)} onClick={() => { setDraft({ ...flow, id: crypto.randomUUID() }); setError(''); }}>
           <span className="tool-icon"><Icon size={19} /></span><span><strong>{name}</strong><small>{description}</small></span><ArrowRight size={16} />
         </button>;
       })}</div>

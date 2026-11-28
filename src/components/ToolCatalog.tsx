@@ -3,7 +3,7 @@ import { ArrowDown, ArrowRight, ArrowUp, ArrowUpRight, Grid2X2, Search, Star, Te
 import { Link, useSearchParams } from 'react-router-dom';
 import { byId, categories, operations, toolAvailable, searchTools, type Category, type Operation } from '../registry';
 import { usePreferences } from '../preferences';
-import { categoryIcon, categoryTone, Modal } from './common';
+import { categoryIcon, Modal, toolIcon } from './common';
 
 const pageSize = 24;
 const suggested = ['merge-pdf', 'image-compress', 'organize-pdf', 'pdf-text', 'ocr-image', 'table-csv', 'create-zip', 'text-json-yaml'];
@@ -36,7 +36,7 @@ export function ToolCatalog({ choose }: { choose: (tool: Operation) => void }) {
           return <button key={filter} className={filter === currentCategory ? 'selected' : ''} aria-pressed={filter === currentCategory} onClick={() => {
             setMore(undefined);
             setParams(filter === 'All tools' ? {} : { category: filter });
-          }}><Icon size={17} /><span>{filter}</span><small>{counts.get(filter) ?? 0}</small></button>;
+          }}><Icon size={17} strokeWidth={1.7} /><span>{filter}</span><small>{counts.get(filter) ?? 0}</small></button>;
         })}
       </nav>
       <div className="catalog-results">
@@ -44,11 +44,11 @@ export function ToolCatalog({ choose }: { choose: (tool: Operation) => void }) {
         <div className="catalog-result-heading"><h2>{currentCategory}</h2><span aria-live="polite">{results.length} {results.length === 1 ? 'tool' : 'tools'}</span></div>
         <div className="tool-list">
           {results.slice(0, limit).map(tool => {
-            const Icon = categoryIcon[tool.category];
+            const Icon = toolIcon(tool);
             const favorite = favorites.includes(tool.id);
-            return <div key={tool.id} className="tool-row catalog-card" data-tone={categoryTone[tool.category]}>
+            return <div key={tool.id} className="tool-row catalog-card">
               <button className="tool-open" onClick={() => choose(tool)}>
-                <span className="catalog-card-top"><span className="tool-icon"><Icon size={20} /></span><span className="extension" aria-hidden="true">{tool.output === 'file' ? tool.category : tool.output.toUpperCase()}</span></span>
+                <span className="catalog-card-top"><span className="tool-icon"><Icon size={20} strokeWidth={1.7} /></span><span className="extension" aria-hidden="true">{tool.output === 'file' ? tool.category : tool.output.toUpperCase()}</span></span>
                 <span className="tool-title"><strong>{tool.title}</strong><span>{tool.description}</span>{tool.execution === 'server' && <small>Upload required</small>}</span>
                 <ArrowUpRight size={17} className="catalog-card-arrow" />
               </button>
@@ -91,9 +91,9 @@ export function Palette({ close, choose }: { close: () => void; choose: (tool: O
     <p className="palette-label">{searching ? 'Search results' : favorites.length ? 'Favorites and suggestions' : 'Suggested tools'}</p>
     <div id="command-options" role="listbox" aria-label="Matching tools" className="palette-list">
       {results.map((tool, index) => {
-        const Icon = categoryIcon[tool.category];
-        return <button role="option" aria-selected={active?.id === tool.id} id={`palette-${tool.id}`} key={tool.id} data-tone={categoryTone[tool.category]} className={active?.id === tool.id ? 'selected' : ''} onClick={() => open(tool)} onMouseEnter={() => setSelected(index)}>
-          <span className="tool-icon"><Icon size={17} /></span><span>{tool.title}</span><small>{tool.category}</small>{active?.id === tool.id && <ArrowRight size={14} />}
+        const Icon = toolIcon(tool);
+        return <button role="option" aria-selected={active?.id === tool.id} id={`palette-${tool.id}`} key={tool.id} className={active?.id === tool.id ? 'selected' : ''} onClick={() => open(tool)} onMouseEnter={() => setSelected(index)}>
+          <span className="tool-icon"><Icon size={17} strokeWidth={1.7} /></span><span>{tool.title}</span><small>{tool.category}</small>{active?.id === tool.id && <ArrowRight size={14} />}
         </button>;
       })}
       {!results.length && <div className="empty-state" role="status">No tools match your search.</div>}

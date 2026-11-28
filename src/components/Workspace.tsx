@@ -10,7 +10,7 @@ import { ArchiveExplorer } from './ArchiveExplorer';
 import { audioFormats, CompareImages, MediaPreview, videoFormats } from './MediaPreview';
 import { OutputPicker } from './OutputPicker';
 import { PdfOrganizer } from './PdfOrganizer';
-import { categoryIcon, categoryTone, FileGlyph, Modal } from './common';
+import { FileGlyph, Modal, toolIcon } from './common';
 
 function canPreview(format: Format) {
   return imageFormats.includes(format) || audioFormats.includes(format) || videoFormats.includes(format) || ['pdf', 'wav', 'mp3', 'txt', 'md', 'csv', 'tsv', 'json', 'xlsx','xml','yaml','html'].includes(format);
@@ -148,7 +148,7 @@ export function Workspace({ model, browse }: { model: WorkspaceModel; browse: ()
   const selected = items.find(item => item.id === selection) ?? items[0];
   const group = operation?.batch ? operation : workflow ? [byId.get(workflow.steps[0]?.operation)].find(tool=>tool?.batch) : undefined;
   const inspectorTool = group ?? byId.get(selected?.operation);
-  const InspectorIcon = inspectorTool ? categoryIcon[inspectorTool.category] : SlidersHorizontal;
+  const InspectorIcon = inspectorTool ? toolIcon(inspectorTool) : SlidersHorizontal;
   const totalSize = items.reduce((sum, item) => sum + item.file.size, 0);
   const stepIndex = !items.length ? 0 : running || items.some(item => item.status === 'done') ? 2 : 1;
   const outputs = items.flatMap(item => item.outputs ?? []);
@@ -252,7 +252,7 @@ export function Workspace({ model, browse }: { model: WorkspaceModel; browse: ()
         </ul>
       </div>
       <aside className="inspector surface workspace-inspector">
-        <div className="inspector-heading" data-tone={inspectorTool ? categoryTone[inspectorTool.category] : 'blue'}><span className="tool-icon"><InspectorIcon size={19} /></span><div><h2>{workflow ? 'Steps' : 'Output settings'}</h2>{inspectorTool && !workflow && <small>{inspectorTool.title}</small>}</div></div>
+        <div className="inspector-heading"><span className="tool-icon"><InspectorIcon size={19} strokeWidth={1.7} /></span><div><h2>{workflow ? 'Steps' : 'Output settings'}</h2>{inspectorTool && !workflow && <small>{inspectorTool.title}</small>}</div></div>
         {workflow ? <ol>{workflow.steps.map((step, index) => <li key={index}>{byId.get(step.operation)?.title}</li>)}</ol> :
           inspectorTool && selected ? <fieldset disabled={active}>
             <label>Output filename<input value={group ? model.groupName : selected.name} placeholder={group && items.length > 1 ? group.id : basename(selected.file.name)} onChange={event => group ? model.setGroupName(event.target.value) : model.update(selected.id, { name: event.target.value })} /></label>

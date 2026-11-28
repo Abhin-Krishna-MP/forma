@@ -34,7 +34,7 @@ function colorTheme(theme: ReturnType<typeof usePreferences.getState>['theme']):
 
 function applyColorTheme(theme: 'dark' | 'light') {
   document.documentElement.dataset.theme = theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#101422' : '#f6f7fb');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#171a1b' : '#f7f7f5');
 }
 
 function App() {

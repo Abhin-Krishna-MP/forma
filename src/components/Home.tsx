@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { usePreferences, type HistoryEntry } from '../preferences';
 import { byId, toolAvailable, type Category, type Operation } from '../registry';
 import { download, type Output } from '../processing';
-import { categoryIcon, categoryTone } from './common';
+import { categoryIcon, toolIcon } from './common';
 
 const browseCategories: Category[] = ['PDF', 'Images', 'Documents', 'Spreadsheets', 'Text & data', 'Archives'];
 const quickIds = ['merge-pdf', 'image-compress', 'pdf-text', 'table-csv'];
@@ -42,8 +42,8 @@ export function Home({ browse, choose, entries, results, adding, dragging }: {
     <section className="quick-section" aria-labelledby="quick-title">
       <div className="section-heading"><h2 id="quick-title">{pinned.length ? 'Your shortcuts' : 'Quick actions'}</h2><Link className="section-link" to="/tools">All tools <ArrowUpRight size={16} /></Link></div>
       <div className="quick-actions">{quick.map(tool => {
-        const Icon = categoryIcon[tool.category];
-        return <button className="quick-action" data-tone={categoryTone[tool.category]} key={tool.id} onClick={() => choose(tool)} aria-label={tool.title}>
+        const Icon = toolIcon(tool);
+        return <button className="quick-action" key={tool.id} onClick={() => choose(tool)} aria-label={tool.title}>
           <span className="quick-top"><span className="tool-icon"><Icon size={21} strokeWidth={1.8} /></span><ArrowUpRight size={17} className="quick-arrow" /></span>
           <strong>{tool.title}</strong>
           <span>{quickDescriptions[tool.id] ?? tool.description}</span>
@@ -55,8 +55,8 @@ export function Home({ browse, choose, entries, results, adding, dragging }: {
         <div className="section-heading"><h2 id="browse-title">Browse by format</h2></div>
         <div className="format-shortcuts">{browseCategories.map(category => {
           const Icon = categoryIcon[category];
-          return <Link key={category} data-tone={categoryTone[category]} to={`/tools?category=${encodeURIComponent(category)}`}>
-            <span className="tool-icon"><Icon size={17} /></span><span>{category}</span><ArrowRight size={14} />
+          return <Link key={category} to={`/tools?category=${encodeURIComponent(category)}`}>
+            <span className="tool-icon"><Icon size={17} strokeWidth={1.7} /></span><span>{category}</span><ArrowRight size={14} />
           </Link>;
         })}</div>
       </section>
