@@ -3,7 +3,7 @@ import { Archive, Braces, File, FileText, Grid2X2, Image, Layers3, Music2, ScanL
 import type { Category, Format } from '../registry';
 
 export const categoryIcon = {
-  PDF: FileText, Images: Image, Spreadsheets: Sheet, 'Text & data': Braces, Archives: Archive, Utilities: ScanLine, Audio: Music2,
+  PDF: FileText, Images: Image, Spreadsheets: Sheet, 'Text & data': Braces, Archives: Archive, Utilities: ScanLine, Audio: Music2, Documents: FileText, Presentations: Layers3, 'OCR & scanning': ScanLine, Video: Image,
 } satisfies Record<Category, typeof Grid2X2>;
 
 export function FileGlyph({ format }: { format: Format }) {

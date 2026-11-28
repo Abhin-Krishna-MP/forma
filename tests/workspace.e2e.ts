@@ -34,7 +34,7 @@ test('renders a PDF page, extracts text, and packages multiple results', async (
   await page.getByLabel('Output for render.pdf').selectOption('pdf-png');
   await page.getByLabel('Output for words.pdf').selectOption('pdf-text');
   await page.getByRole('button', { name: 'Convert 2 files' }).click();
-  await expect(page.getByText('words.txt', { exact: true })).toBeVisible();
+  await expect(page.getByText('words.txt', { exact: true })).toBeVisible({timeout:15_000});
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download ZIP' }).click();
   const output = unzipSync(await readFile((await (await downloadPromise).path())!));

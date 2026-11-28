@@ -2,7 +2,7 @@ import { ArrowDown, ArrowRight, ArrowUp, Clock3, Download, Plus, Trash2, Workflo
 import { useState } from 'react';
 import { usePreferences, type HistoryEntry, type Workflow } from '../preferences';
 import { download, type Output } from '../processing';
-import { accepts, byId, formatBytes, imageOutputSupported, operations, type Format } from '../registry';
+import { accepts, byId, formatBytes, operations, toolAvailable, type Format } from '../registry';
 import { SettingsFields } from './Workspace';
 import { Modal } from './common';
 
@@ -30,14 +30,14 @@ export function PreferencesPage() {
   </section>;
 }
 
-const chainTools = operations.filter(tool => !tool.batch && !tool.multipleOutputs && tool.execution !== 'server');
+const chainTools = operations.filter(tool => !tool.settings?.includes('password'));
 const newFlow = (): Workflow => ({ id: crypto.randomUUID(), name: '', steps: [{ operation: 'image-webp', settings: {} }] });
 
 export function WorkflowsPage({ run }: { run: (flow: Workflow) => void }) {
   const { workflows, saveWorkflow, deleteWorkflow, quality } = usePreferences();
   const [draft, setDraft] = useState<Workflow>();
   const [error, setError] = useState('');
-  const available = (previous?: Format) => chainTools.filter(tool => imageOutputSupported(tool.output) && (!previous || accepts(tool, previous)));
+  const available = (previous?: Format) => chainTools.filter(tool => toolAvailable(tool) && (!previous || previous==='file' || accepts(tool,previous)));
   const valid = (flow: Workflow) => flow.steps.every((step, i) => {
     const tool = byId.get(step.operation);
     const prior = i ? byId.get(flow.steps[i - 1].operation) : undefined;
@@ -70,7 +70,7 @@ export function WorkflowsPage({ run }: { run: (flow: Workflow) => void }) {
         const options = available(previous);
         const tool = byId.get(step.operation);
         return <li key={index}>
-          <div className="flow-step"><label>Step {index + 1}<select value={tool && options.includes(tool) ? tool.id : ''} onChange={event => setDraft({ ...draft, steps: draft.steps.map((item, i) => i === index ? { operation: event.target.value, settings: {} } : item) })}><option value="">Choose a compatible operation</option>{options.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label><button className="icon-button" aria-label="Move step up" disabled={!index} onClick={() => move(index, -1)}><ArrowUp size={16} /></button><button className="icon-button" aria-label="Move step down" disabled={index === draft.steps.length - 1} onClick={() => move(index, 1)}><ArrowDown size={16} /></button><button className="icon-button" aria-label="Remove step" disabled={draft.steps.length === 1} onClick={() => setDraft({ ...draft, steps: draft.steps.filter((_, i) => i !== index) })}><Trash2 size={16} /></button></div>
+          <div className="flow-step"><label>Step {index + 1}<select value={tool && options.includes(tool) ? tool.id : ''} onChange={event => setDraft({ ...draft, steps: draft.steps.map((item, i) => i === index ? { operation: event.target.value, settings: {} } : item) })}><option value="">Choose a compatible operation</option>{options.map(item => <option key={item.id} value={item.id}>{item.title}{item.execution==='server'?' · Upload required':''}</option>)}</select></label><button className="icon-button" aria-label="Move step up" disabled={!index} onClick={() => move(index, -1)}><ArrowUp size={16} /></button><button className="icon-button" aria-label="Move step down" disabled={index === draft.steps.length - 1} onClick={() => move(index, 1)}><ArrowDown size={16} /></button><button className="icon-button" aria-label="Remove step" disabled={draft.steps.length === 1} onClick={() => setDraft({ ...draft, steps: draft.steps.filter((_, i) => i !== index) })}><Trash2 size={16} /></button></div>
           {!!tool?.settings?.length && <details><summary>Step settings</summary><SettingsFields tool={tool} settings={step.settings} quality={quality} worksheet={previous === 'xlsx' || index === 0} update={settings => setDraft({ ...draft, steps: draft.steps.map((item, i) => i === index ? { ...item, settings } : item) })} /></details>}
         </li>;
       })}</ol>

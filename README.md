@@ -1,6 +1,6 @@
 # Forma
 
-**Every file. Every form.** Forma is a file conversion workspace with browser-based tools and an optional audio server.
+**Every file. Every form.** Forma is a file conversion workspace with browser-based tools and an optional native processing server.
 
 ## Develop locally
 
@@ -15,16 +15,16 @@ Open the address Vite prints. Add files by dropping them onto the workspace, bro
 
 The browser workflow needs no account, service, secret, or database. If the managed environment has a read-only home directory, use `npm ci --cache /workspace/.cache/forma-npm`.
 
-## Optional audio worker
+## Optional processing worker
 
-Install FFmpeg with the libmp3lame and PCM encoders. Start it in one terminal and proxy it through Vite in another.
+For isolated native processing, use the Docker deployment below. To develop locally, install the engines you want to test. FFmpeg and FFprobe enable media, LibreOffice enables advanced Office conversion, qpdf enables PDF passwords, Ghostscript compresses PDF images, Poppler renders slides and extracts PDF images, and 7-Zip/libarchive provide supported archive tools. Start Forma’s API in one terminal and proxy it through Vite in another.
 
 ```sh
 npm run api
 FORMA_API_PROXY=http://127.0.0.1:8787 npm run dev
 ```
 
-You can copy `.env.example` to `.env` to persist the configuration. Use the same proxy variable with `npm run preview`. The catalog discovers the server's actual encoders and asks for consent before uploading audio.
+You can copy `.env.example` to `.env` to persist the configuration. Use the same proxy variable with `npm run preview`. The catalog discovers installed engines and asks for consent before uploading files. Use isolated containers for untrusted input.
 
 ## Validate
 
@@ -48,6 +48,14 @@ docker build --target web -t forma-web .
 docker run --rm -p 127.0.0.1:4180:80 forma-web
 ```
 
-To also deploy the FFmpeg worker, use `docker compose up --build`. The web container listens on host loopback port 4180 and proxies the private audio service. For remote access, put a TLS reverse proxy in front of the web container. Keep the audio container private on the internal network. If your Docker build uses a corporate HTTPS proxy, pass its trusted CA bundle with `--secret id=build_ca,src=/path/to/ca-bundle.pem` or configure that secret for both builds in a local Compose override.
+To also deploy the optional processor, use `docker compose up --build`. The web container listens on host loopback port 4180 and proxies the private processing service. For remote access, put a TLS reverse proxy in front of the web container. Keep the processing container private on the internal network. If your Docker build uses a corporate HTTPS proxy, pass its trusted CA bundle with `--secret id=build_ca,src=/path/to/ca-bundle.pem` or configure that secret for both builds in a local Compose override.
+
+For editable PDF-to-Word reconstruction, build the optional variant with `FORMA_PROCESSOR_TARGET=reconstruction docker compose up --build`. It adds the pinned pdf2docx package and its Python dependencies. Reconstruction is limited to text-layer PDFs of up to 60 pages. Test complex documents and review the dependency licenses before distributing this variant.
+
+### Vercel
+
+Import the GitHub repository with the Vite preset, Node.js 24, build command `npm run build` and output directory `dist`. The browser tools need no environment variables. OCR, HEIF and AVIF load the corresponding engine assets when first used.
+
+To connect the optional processor, host the Compose deployment behind HTTPS on a separate origin. Set `FORMA_ALLOWED_ORIGIN` to the exact Vercel site origin in the worker environment. Add `VITE_FORMA_PROCESSOR_URL` with the HTTPS processor origin in Vercel, then redeploy the frontend. Omit both variables to use the browser-only deployment or the same-origin Docker deployment. Keep the processor private behind the Compose web proxy and expose only HTTPS publicly.
 
 See the [conversion matrix](docs/capabilities.md) and [architecture, privacy, and dependency notes](docs/architecture.md).

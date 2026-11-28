@@ -1,14 +1,32 @@
-export type Format = 'pdf' | 'png' | 'jpg' | 'webp' | 'gif' | 'bmp' | 'avif' | 'csv' | 'tsv' | 'json' | 'xlsx' | 'txt' | 'md' | 'zip' | 'wav' | 'mp3' | 'file';
-export type Category = 'PDF' | 'Images' | 'Spreadsheets' | 'Text & data' | 'Archives' | 'Utilities' | 'Audio';
+import { nativeProfiles } from './native-profiles.ts';
+import { expandedOperations } from './expanded-registry.ts';
+export type Format = 'pdf' | 'png' | 'jpg' | 'webp' | 'gif' | 'bmp' | 'avif' | 'csv' | 'tsv' | 'json' | 'xlsx' | 'txt' | 'md' | 'zip' | 'wav' | 'mp3' | 'file' | 'xml' | 'yaml' | 'html' | 'docx' | 'pptx' | 'gz' | 'tar' | 'ico' | 'tiff' | 'heic' | 'aac' | 'm4a' | 'opus' | 'ogg' | 'flac' | 'mp4' | 'mov' | 'mkv' | 'avi' | 'webm' | 'doc' | 'rtf' | 'odt' | 'xls' | 'ods' | 'ppt' | 'odp' | 'svg' | '7z' | 'rar';
+export type Category = 'PDF' | 'Images' | 'Spreadsheets' | 'Text & data' | 'Archives' | 'Utilities' | 'Audio' | 'Documents' | 'Presentations' | 'OCR & scanning' | 'Video';
 export type Settings = {
   quality?: number;
   width?: number;
+  height?: number;
   background?: string;
   pages?: string;
   rotation?: number;
   zoom?: number;
   sheet?: string;
   paper?: 'fit' | 'a4';
+  text?: string;
+  replacement?: string;
+  selection?: string;
+  mode?: string;
+  count?: number;
+  bitrate?: number;
+  sampleRate?: number;
+  channels?: number;
+  start?: number;
+  end?: number;
+  fps?: number;
+  rate?: number;
+  password?: string;
+  grayscale?: boolean;
+  contrast?: number;
 };
 export type Setting = keyof Settings;
 export type Operation = {
@@ -28,8 +46,8 @@ export type Operation = {
   warning?: string;
 };
 
-export const categories: Category[] = ['PDF', 'Images', 'Spreadsheets', 'Text & data', 'Archives', 'Utilities'];
-export const imageFormats: Format[] = ['png', 'jpg', 'webp', 'gif', 'bmp', 'avif'];
+export const categories: Category[] = ['PDF', 'Images', 'Spreadsheets', 'Text & data', 'Documents', 'Presentations', 'OCR & scanning', 'Archives', 'Utilities'];
+export const imageFormats: Format[] = ['png', 'jpg', 'webp', 'gif', 'bmp', 'avif', 'tiff', 'heic'];
 export const maxFileSize = 48 * 1024 * 1024;
 export const maxBatchSize = 96 * 1024 * 1024;
 export const maxBatchFiles = 24;
@@ -37,6 +55,11 @@ export const formatNames: Record<Format, string> = {
   pdf: 'PDF document', png: 'PNG image', jpg: 'JPEG image', webp: 'WebP image',
   gif: 'GIF image', bmp: 'BMP image', avif: 'AVIF image', csv: 'CSV spreadsheet',
   tsv: 'TSV spreadsheet', json: 'JSON data', xlsx: 'Excel workbook', txt: 'Plain text',
+  '7z':'7Z archive', rar:'RAR archive', svg:'SVG drawing', aac:'AAC audio', m4a:'M4A audio', opus:'Opus audio', ogg:'Ogg audio', flac:'FLAC audio',
+  mp4:'MP4 video', mov:'QuickTime video', mkv:'Matroska video', avi:'AVI video', webm:'WebM video',
+  doc:'Legacy Word document', rtf:'Rich text document', odt:'OpenDocument text',
+  xls:'Legacy Excel workbook', ods:'OpenDocument spreadsheet', ppt:'Legacy PowerPoint', odp:'OpenDocument presentation',
+  xml: 'XML data', yaml: 'YAML data', html: 'HTML document', docx: 'Word document', pptx: 'PowerPoint presentation', gz: 'GZIP stream', tar: 'TAR archive', ico: 'Windows icon', tiff: 'TIFF image', heic: 'HEIF image',
   md: 'Markdown', zip: 'ZIP archive', wav: 'WAV audio', mp3: 'MP3 audio', file: 'Original file',
 };
 
@@ -54,7 +77,7 @@ export const operations: Operation[] = [
   { id: 'pdf-text', title: 'Extract PDF text', description: 'Extract readable text from a PDF.', category: 'PDF', accepts: ['pdf'], output: 'txt', engine: 'PDF.js', settings: ['pages'], warning: 'Scanned pages require OCR. Text reading order may differ from the source.' },
   { id: 'image-webp', title: 'Image to WebP', description: 'Resize or compress images for the web.', ...imageOptions, output: 'webp', keywords: 'shrink optimize picture resize compress' },
   { id: 'image-jpg', title: 'Image to JPG', description: 'Convert, resize, or compress to JPEG.', ...imageOptions, output: 'jpg', keywords: 'jpeg shrink optimize resize compress' },
-  { id: 'image-png', title: 'Image to PNG', description: 'Export a PNG with transparency support.', ...imageOptions, settings: ['width'], output: 'png', keywords: 'resize transparent' },
+  { id: 'image-png', title: 'Image to PNG', description: 'Export a PNG with transparency support.', ...imageOptions, settings: ['width'], output: 'png', keywords: 'resize transparent remove ignore EXIF metadata strip metadata' },
   { id: 'table-csv', title: 'Export to CSV', description: 'Export tabular data or an Excel worksheet.', category: 'Spreadsheets', accepts: ['xlsx', 'tsv', 'json'], output: 'csv', engine: 'Papa Parse + read-excel-file', settings: ['sheet'], keywords: 'excel xlsx to csv', warning: 'CSV omits workbook formatting and formulas.' },
   { id: 'table-xlsx', title: 'Export to Excel', description: 'Create an Excel workbook from tabular data.', category: 'Spreadsheets', accepts: ['csv', 'tsv', 'json'], output: 'xlsx', engine: 'Papa Parse + write-excel-file', keywords: 'csv to excel xlsx' },
   { id: 'table-json', title: 'Spreadsheet to JSON', description: 'Use the first row as object keys.', category: 'Spreadsheets', accepts: ['csv', 'tsv', 'xlsx'], output: 'json', engine: 'Papa Parse + read-excel-file', settings: ['sheet'], keywords: 'csv to json excel' },
@@ -64,8 +87,10 @@ export const operations: Operation[] = [
   { id: 'unique-lines', title: 'Remove duplicate lines', description: 'Keep the first occurrence of each line.', category: 'Text & data', accepts: ['txt', 'md'], output: 'txt', engine: 'TextDecoder' },
   { id: 'sort-lines', title: 'Sort lines', description: 'Sort text lines by their Unicode values.', category: 'Text & data', accepts: ['txt', 'md'], output: 'txt', engine: 'TextDecoder' },
   { id: 'create-zip', title: 'Create ZIP', description: 'Pack one or more files into a ZIP archive.', category: 'Archives', accepts: 'any', output: 'zip', batch: true, engine: 'fflate', keywords: 'archive zip compress pack' },
-  { id: 'wav-mp3', title: 'WAV to MP3', description: 'Encode WAV audio as a 160 kbps MP3.', category: 'Audio', accepts: ['wav'], output: 'mp3', engine: 'FFmpeg', execution: 'server', warning: 'Exports the first three minutes as 44.1 kHz stereo.' },
-  { id: 'mp3-wav', title: 'MP3 to WAV', description: 'Decode MP3 audio to 16-bit PCM.', category: 'Audio', accepts: ['mp3'], output: 'wav', engine: 'FFmpeg', execution: 'server', warning: 'Exports the first three minutes as 44.1 kHz stereo.' },
+  { id: 'wav-mp3', title: 'WAV to MP3', description: 'Encode WAV audio as a 160 kbps MP3.', category: 'Audio', accepts: ['wav'], output: 'mp3', engine: 'FFmpeg', execution: 'server', warning: 'Accepts audio up to three minutes and exports 44.1 kHz stereo.' },
+  { id: 'mp3-wav', title: 'MP3 to WAV', description: 'Decode MP3 audio to 16-bit PCM.', category: 'Audio', accepts: ['mp3'], output: 'wav', engine: 'FFmpeg', execution: 'server', warning: 'Accepts audio up to three minutes and exports 44.1 kHz stereo.' },
+  ...expandedOperations,
+  ...nativeProfiles,
   { id: 'sha256', title: 'SHA-256 checksum', description: 'Generate a SHA-256 digest for any file.', category: 'Utilities', accepts: 'any', output: 'txt', engine: 'Web Crypto', keywords: 'hash integrity checksum' },
 ];
 
@@ -79,16 +104,24 @@ export function formatBytes(bytes: number) {
 export function basename(name: string) {
   return name.replace(/\.[^.]+$/, '') || 'output';
 }
+let webpOutput: boolean | undefined;
 export function imageOutputSupported(format: Format) {
   if (format !== 'webp' || typeof document === 'undefined') return true;
-  return document.createElement('canvas').toDataURL('image/webp').startsWith('data:image/webp');
+  return webpOutput ??= document.createElement('canvas').toDataURL('image/webp').startsWith('data:image/webp');
 }
 let serverTools = new Set<string>();
 export function setServerTools(ids: string[]) {
   serverTools = new Set(ids);
 }
 export function toolAvailable(tool: Operation) {
-  return imageOutputSupported(tool.output) && (tool.execution !== 'server' || serverTools.has(tool.id));
+  if (tool.execution === 'server') return serverTools.has(tool.id);
+  if (typeof document !== 'undefined') {
+    if (tool.category === 'Images' && (typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined')) return false;
+    if (tool.id === 'archive-gunzip' && typeof DecompressionStream === 'undefined') return false;
+    if (tool.category === 'OCR & scanning' && (typeof Worker === 'undefined' || typeof WebAssembly === 'undefined' || typeof OffscreenCanvas === 'undefined')) return false;
+    if ((tool.id==='sha256'||tool.id.startsWith('utility-')&&['utility-sha512','utility-verify','utility-dupes'].includes(tool.id)) && !globalThis.crypto?.subtle) return false;
+  }
+  return imageOutputSupported(tool.output);
 }
 function matchesTerm(text: string, term: string) {
   if (text.includes(term)) return true;

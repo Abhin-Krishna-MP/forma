@@ -17,7 +17,7 @@ const actions = [
   { label: 'Convert', id: '', Icon: ArrowLeftRight },
   { label: 'Merge PDF', id: 'merge-pdf', Icon: Workflow },
   { label: 'Split PDF', id: 'split-pdf', Icon: Scissors },
-  { label: 'Compress', id: 'image-webp', Icon: Maximize },
+  { label: 'Compress', id: 'image-compress', Icon: Maximize },
   { label: 'Extract text', id: 'pdf-text', Icon: ScanText },
   { label: 'Organize PDF', id: 'organize-pdf', Icon: FileText },
 ];

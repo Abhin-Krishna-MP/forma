@@ -9,7 +9,9 @@ export type WorkerMessage =
   | { type: 'error'; message: string };
 
 export function convert(request: ConvertRequest, signal: AbortSignal, onStage: (label: string) => void) {
-  if (['pdf-png', 'pdf-jpg', 'pdf-text'].includes(request.operation)) {
+  if (request.operation === 'image-svg-png') return import('./svg').then(module => module.rasterizeSvg(request,signal));
+  if (request.operation.startsWith('ocr-')) return import('./ocr').then(module => module.recognize(request,signal,onStage));
+  if (['pdf-png', 'pdf-jpg', 'pdf-webp', 'pdf-text', 'pdf-excel', 'pdf-raster-flatten'].includes(request.operation)) {
     const input = request.inputs[0];
     const output = byId.get(request.operation)!.output;
     // eslint-disable-next-line no-control-regex

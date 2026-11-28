@@ -102,7 +102,8 @@ export function useWorkspace(onComplete: (completion: Completion) => void) {
 
   async function run(quality: number, onlyId?: string, consent = false) {
     if (active.current || uploadActive.current) return;
-    const group = operation?.batch ? operation : undefined;
+    const first = workflow ? byId.get(workflow.steps[0]?.operation) : operation;
+    const group = first?.batch ? first : undefined;
     const candidates = group ? items : items.filter(item => onlyId ? item.id === onlyId : item.status !== 'done');
     if (!candidates.length) return;
     const controller = new AbortController();
@@ -129,21 +130,31 @@ export function useWorkspace(onComplete: (completion: Completion) => void) {
           let outputs: Output[] = [];
           for (const [index, step] of steps.entries()) {
             const selected = byId.get(step.operation);
-            if (!selected || currentInputs.some(input => !accepts(selected, input.format))) throw new Error(`Step ${index + 1} has incompatible input.`);
+            if (!selected || !toolAvailable(selected) || currentInputs.some(input => !accepts(selected, input.format))) throw new Error(`Step ${index + 1} has incompatible input.`);
             const finalStep = index === steps.length - 1;
-            const settings = selected.settings?.includes('quality') ? { quality, ...step.settings } : step.settings;
+            const settings = selected.settings?.includes('quality') ? { quality: selected.defaults?.quality ?? quality, ...step.settings } : step.settings;
             try {
               if (selected.execution === 'server' && !consent) throw new Error('Confirm the upload before starting this operation.');
               const engine = selected.execution === 'server' ? convertOnServer : convert;
-              outputs = await engine({ operation: selected.id, inputs: currentInputs, settings, name: finalStep ? (group ? groupName : item.name) : undefined }, controller.signal, label => {
-                const message = workflow ? `${index + 1}/${steps.length} · ${selected.title} · ${label}` : label;
-                inputs.forEach(input => update(input.id, { message }));
-              });
+              const parts = selected.batch ? [currentInputs] : currentInputs.map(input=>[input]);
+              outputs = [];
+              for (const [part, subset] of parts.entries()) {
+                const results = await engine({ operation:selected.id,inputs:subset,settings,name: finalStep && parts.length === 1 ? (group ? groupName : item.name) : undefined },controller.signal,label=>{
+                  const prefix = parts.length > 1 ? `Part ${part+1}/${parts.length} · ` : '';
+                  const message = workflow ? `${index+1}/${steps.length} · ${selected.title} · ${prefix}${label}` : label;
+                  inputs.forEach(input=>update(input.id,{message}));
+                });
+                outputs.push(...results);
+                if (outputs.length>128 || outputs.reduce((total,result)=>total+result.blob.size,0)>maxBatchSize) throw new Error('Workflow intermediate results exceed the file or size limit.');
+              }
             } catch (error) {
               if (workflow && !controller.signal.aborted) throw new Error(`Step ${index + 1} · ${selected.title}: ${error instanceof Error ? error.message : 'Processing failed.'}`, { cause: error });
               throw error;
             }
-            currentInputs = outputs.map(output => ({ file: new File([output.blob], output.name, { type: output.blob.type }), format: selected.output }));
+            if (!finalStep) currentInputs = await Promise.all(outputs.map(async output=>{
+              const file = new File([output.blob],output.name,{type:output.blob.type});
+              return {file,format:selected.output==='file'?await identify(file):selected.output};
+            }));
           }
           inputs.forEach((input, index) => update(input.id, { status: 'done', message: undefined, outputs: index === 0 ? outputs : undefined }));
           onComplete({ inputs, operation: workflow?.name ?? tool.title, outputs });

@@ -23,6 +23,7 @@ export function matchesAudio(bytes: Buffer, operation: AudioOperation) {
 
 export async function codecsAvailable() {
   try {
+    await exec('ffprobe',['-version'],{timeout:3000});
     const { stdout } = await exec('ffmpeg', ['-hide_banner', '-encoders'], { timeout: 3000 });
     return (Object.keys(audioOperations) as AudioOperation[]).filter(operation => stdout.includes(audioOperations[operation].codec));
   } catch {
@@ -37,11 +38,14 @@ export async function processAudio(input: Buffer, operation: AudioOperation, sig
     const inputPath = join(directory, 'source.' + inputFormat);
     const outputPath = join(directory, 'result.' + output);
     await writeFile(inputPath, input, { mode: 0o600 });
+    const probe = await exec('ffprobe',['-v','error','-protocol_whitelist','file','-show_entries','format=duration','-of','csv=p=0',inputPath],{signal,timeout:8000});
+    const duration = Number(probe.stdout.trim());
+    if (!Number.isFinite(duration) || duration<=0 || duration>180) throw new Error('Audio input must have a readable duration of up to three minutes.');
     await exec('ffmpeg', [
       '-nostdin', '-hide_banner', '-loglevel', 'error', '-xerror',
       '-protocol_whitelist', 'file', '-threads', '1', '-f', inputFormat, '-i', inputPath,
       '-map', '0:a:0', '-vn', '-sn', '-dn', '-map_metadata', '-1', '-map_chapters', '-1',
-      '-t', '180', '-ac', '2', '-ar', '44100', '-c:a', codec,
+      '-ac', '2', '-ar', '44100', '-c:a', codec,
       ...(output === 'mp3' ? ['-b:a', '160k'] : []),
       '-threads', '1', '-f', output, outputPath,
     ], { signal, timeout: 45_000, maxBuffer: 128 * 1024, killSignal: 'SIGKILL' });

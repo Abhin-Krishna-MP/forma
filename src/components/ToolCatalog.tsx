@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowUpRight, Search, Star } from 'lucide-react';
-import { useSearchParams } from 'react-router-dom';
-import { categories, toolAvailable, searchTools, type Operation } from '../registry';
+import { Link, useSearchParams } from 'react-router-dom';
+import { categories, operations, toolAvailable, searchTools, type Operation } from '../registry';
 import { usePreferences } from '../preferences';
 import { categoryIcon, Modal } from './common';
 
@@ -12,10 +12,11 @@ export function ToolCatalog({ choose }: { choose: (tool: Operation) => void }) {
   const [query, setQuery] = useState('');
   const { favorites, toggleFavorite } = usePreferences();
   const tools = toolList();
-  const filters = ['All tools', 'Favorites', ...categories, ...(tools.some(tool => tool.category === 'Audio') ? ['Audio'] : [])];
+  const filters = ['All tools', 'Favorites', ...categories, ...(['Audio','Video'].filter(category => tools.some(tool => tool.category === category)))];
   const results = searchTools(query, tools).filter(tool => currentCategory === 'All tools' || (currentCategory === 'Favorites' ? favorites.includes(tool.id) : tool.category === currentCategory));
+  const unavailable = query.trim() && currentCategory !== 'Favorites' ? searchTools(query,operations).filter(tool=>!toolAvailable(tool) && (currentCategory==='All tools'||tool.category===currentCategory)).slice(0,8) : [];
   return <section className="page">
-    <div className="page-intro"><h1>Tools</h1><p>Choose what you want to do with your files.</p></div>
+    <div className="page-intro workspace-intro"><div><h1>Tools</h1><p>Choose what you want to do with your files.</p></div><Link className="secondary" to="/text-editor">Text editor</Link></div>
     <label className="inline-search"><Search size={19} /><input type="search" aria-label="Search tools" placeholder="Search tools" value={query} onChange={event => setQuery(event.target.value)} /></label>
     <div className="filter-list" aria-label="Filter tools">
       {filters.map(filter => <button key={filter} className={`chip ${filter === currentCategory ? 'selected' : ''}`} aria-pressed={filter === currentCategory} onClick={() => setParams(filter === 'All tools' ? {} : { category: filter })}>{filter}</button>)}
@@ -31,6 +32,7 @@ export function ToolCatalog({ choose }: { choose: (tool: Operation) => void }) {
       })}
       {!results.length && <div className="empty-state">{currentCategory === 'Favorites' && !query ? 'Star a tool to save it here.' : 'No tools match your search.'}</div>}
     </div>
+    {unavailable.length > 0 && <section className="unavailable-tools" aria-label="Unavailable tools"><h2>Unavailable in this deployment</h2><ul>{unavailable.map(tool=><li key={tool.id}><strong>{tool.title}</strong> <small>{tool.execution==='server'?'Requires the optional processing server with '+tool.engine+'.':'This device does not support the required encoder.'}</small></li>)}</ul></section>}
   </section>;
 }
 

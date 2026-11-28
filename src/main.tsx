@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { HashRouter, Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeftRight, CircleHelp, Clock3, Grid2X2, House, Menu, Moon, Search, Settings, ShieldCheck, Sun, Workflow as WorkflowIcon, X } from 'lucide-react';
@@ -16,6 +16,8 @@ import { useWorkspace, type Completion } from './use-workspace';
 import type { Output } from './processing';
 import { discoverServer } from './server-client';
 import './style.css';
+
+const TextEditor = lazy(() => import('./components/TextEditor'));
 
 const links = [
   { to: '/', label: 'Home', Icon: House },
@@ -167,6 +169,7 @@ function App() {
         <Routes>
           <Route path="/" element={<Home browse={browse} onSearch={() => setPalette(true)} choose={tool => choose(tool)} entries={entries} adding={model.adding} dragging={dragging} />} />
           <Route path="/convert" element={<Workspace model={model} browse={browse} />} />
+          <Route path="/text-editor" element={<Suspense fallback={<section className="page">Loading editor…</section>}><TextEditor /></Suspense>} />
           <Route path="/tools" element={<ToolCatalog choose={tool => choose(tool)} />} />
           <Route path="/workflows" element={<WorkflowsPage run={flow => choose(undefined, flow)} />} />
           <Route path="/history" element={<HistoryPage entries={entries} available={results.current} remove={id => {

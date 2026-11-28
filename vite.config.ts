@@ -5,12 +5,20 @@ import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
-function pdfResources(): Plugin {
+function engineResources(): Plugin {
   const require = createRequire(import.meta.url);
   const root = dirname(require.resolve('pdfjs-dist/package.json'));
   const assets = new Map<string, string>(['standard_fonts', 'cmaps', 'wasm'].flatMap(directory => readdirSync(join(root, directory)).map(name => [`/pdf-assets/${directory}/${name}`, join(root, directory, name)] as const)));
+  const tesseract = dirname(require.resolve('tesseract.js/package.json'));
+  const core = dirname(require.resolve('tesseract.js-core/package.json'));
+  assets.set('/ocr/worker.min.js',join(tesseract,'dist/worker.min.js'));
+  assets.set('/ocr/tesseract-core-lstm.wasm.js',join(core,'tesseract-core-lstm.wasm.js'));
+  for (const lang of ['eng','mal']) {
+    const model = dirname(require.resolve(`@tesseract.js-data/${lang}/package.json`));
+    assets.set(`/ocr/${lang}.traineddata.gz`,join(model,`4.0.0_best_int/${lang}.traineddata.gz`));
+  }
   return {
-    name: 'forma-pdf-resources',
+    name: 'forma-engine-resources',
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
         const path = assets.get((request.url ?? '').split('?')[0]);
@@ -32,7 +40,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       react(),
-      pdfResources(),
+      engineResources(),
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: ['forma.svg', 'forma-192.png', 'forma-512.png'],
@@ -51,12 +59,14 @@ export default defineConfig(({ mode }) => {
         workbox: {
           globPatterns: ['**/*.{js,mjs,html,woff,woff2,css,svg,png,webp,wasm,bcmap,pfb,ttf}'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          navigateFallbackDenylist: [/^\/api\//],
+          globIgnores: ['ocr/**','assets/heic-to-*.js','assets/avif_enc*-*.js','assets/avif_enc*.wasm'],
+          runtimeCaching: [{ urlPattern: ({url}) => url.origin === self.location.origin && (url.pathname.startsWith('/ocr/') || /^\/assets\/(?:heic-to-|avif_enc)/.test(url.pathname)), handler:'CacheFirst', options:{cacheName:'forma-lazy-engines-v1', expiration:{maxEntries:20}} }],
+          navigateFallbackDenylist: [/^\/api\//, /^\/ocr\//],
         },
       }),
     ],
     optimizeDeps: {
-      include: ['pdf-lib', 'pdfjs-dist', 'fflate', 'papaparse', 'read-excel-file/browser', 'write-excel-file/browser'],
+      include: ['pdf-lib', 'pdfjs-dist', 'fflate', 'papaparse', 'read-excel-file/browser', 'write-excel-file/browser', 'tesseract.js', 'utif', 'gifenc', 'gifuct-js', 'docx', 'marked', 'parse5', 'fast-xml-parser', 'yaml', 'node-html-markdown'],
     },
     worker: { format: 'es' },
     server: { proxy },

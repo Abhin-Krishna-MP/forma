@@ -16,7 +16,9 @@ services:
   audio:
     build:
       context: .
-      target: audio
+      target: ${FORMA_PROCESSOR_TARGET:-audio}
+    environment:
+      FORMA_ALLOWED_ORIGIN: ${FORMA_ALLOWED_ORIGIN:-}
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=140m,mode=1777
